@@ -12,6 +12,10 @@ prng: std.Random.DefaultPrng,
 config: GameConfig,
 
 
+const GameError = error{
+    NoSeedOrIOProvidedForInit
+};
+
 /// Type for the game configuration.
 pub const GameConfig = struct {
     /// Seed for consistent random events in a game
@@ -19,14 +23,18 @@ pub const GameConfig = struct {
 };
 
 
-/// Create a new game.
-pub fn new(config: GameConfig) Game {
+/// Create a new game. Will ignore `io` if seed is set.
+pub fn new(config: GameConfig, io: ?std.Io) GameError!Game {
+    if (config.seed == null and io == null) {
+        return GameError.NoSeedOrIOProvidedForInit;
+    }
+
     const game = Game {
         .config = config,
         .prng = std.Random.DefaultPrng.init(blk: {
             var _seed: u64 = undefined;
             if (config.seed == null) {
-                try std.posix.getrandom(std.mem.asBytes(&_seed));
+                _seed = get_random_seed(io.?);
             } else {
                 _seed = config.seed.?;
             }
@@ -34,4 +42,37 @@ pub fn new(config: GameConfig) Game {
         })
     };
     return game;
+}
+
+
+/// helper to call a random seed using an Io interface.
+pub fn get_random_seed(io: std.Io) u64 {
+    var buf: [8]u8 = undefined;
+    io.random(&buf);
+    return std.mem.readInt(u64, &buf, .big);
+}
+
+
+const expect = std.testing.expect;
+
+test "simple game creation no seed" {
+    var game = try Game.new(
+        .{
+            .seed = 5
+        },
+        null,
+    );
+
+    const expected_value_i_collected_once = 5386871174976764958;
+
+    const dude = game.prng.next();
+    try expect(dude == expected_value_i_collected_once);
+
+
+    const game_error = Game.new(
+        .{ .seed = null },
+        null,
+    );
+    try expect(game_error == GameError.NoSeedOrIOProvidedForInit);
+
 }
