@@ -2,6 +2,9 @@
 
 const std = @import("std");
 
+const gt = @import("game_types.zig");
+const cards = @import("cards.zig");
+
 const Game = @This();
 
 const num_players = 2;
@@ -10,6 +13,9 @@ const num_players = 2;
 prng: std.Random.DefaultPrng,
 /// Config used to set up this game
 config: GameConfig,
+/// Hidden Cards
+hidden_cards: [cards.total_hidden_cards]cards.PersonalityCard,
+hidden_cards_left: usize,
 
 
 const GameError = error{
@@ -29,18 +35,21 @@ pub fn new(config: GameConfig, io: ?std.Io) GameError!Game {
         return GameError.NoSeedOrIOProvidedForInit;
     }
 
+    const prng = std.Random.DefaultPrng.init(
+        blk: {
+            break :blk if (config.seed == null) {
+                get_random_seed(io.?);
+            } else {
+                config.seed.?;
+            };
+        }
+    );
+
     const game = Game {
         .config = config,
-        .prng = std.Random.DefaultPrng.init(blk: {
-            var _seed: u64 = undefined;
-            if (config.seed == null) {
-                _seed = get_random_seed(io.?);
-            } else {
-                _seed = config.seed.?;
-            }
-            break :blk _seed;
-        })
+        .prng = prng,
     };
+
     return game;
 }
 

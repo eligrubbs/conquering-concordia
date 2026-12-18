@@ -1,16 +1,5 @@
 // The pieces in the game
 
-// The types of goods in Concordia
-pub const Goods = enum(u3) {
-    const total_goods = 5;
-
-    BRICK,
-    FOOD,
-    TOOL,
-    WINE,
-    CLOTH
-};
-
 
 // The coins in Concordia
 pub const Coins = enum(u2) {
